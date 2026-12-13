@@ -31,7 +31,7 @@ var claudeModels = []string{"claude", "opus", "sonnet", "haiku"}
 
 var families = strings.Fields("luna terra sol astra gpt-oss haiku sonnet opus hydrogen neon carbon argon gemma " +
 	"deepseek-flash deepseek-pro glm-flash glm-pro qwen-flash qwen-coder qwen-plus qwen-max kimi-k2 kimi-code kimi-k3 " +
-	"minimax-flash minimax-m3 minimax-m4 ministral mistral-small devstral llama nemotron grok")
+	"minimax-flash minimax-m3 minimax-m4 ministral mistral-small devstral muse llama nemotron grok")
 
 func category(id string) string {
 	switch {
@@ -99,46 +99,58 @@ func chatID(id, mode string) bool {
 	return true
 }
 
-func listModels(base, key string) ([]string, error) {
+func listModels(base, key string) ([]string, map[string]bool, error) {
 	b, err := baseURL(base)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if strings.TrimSpace(key) == "" || strings.ContainsAny(key, "\r\n") {
-		return nil, errors.New("키를 확인하세요")
+		return nil, nil, errors.New("키를 확인하세요")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", b+"/v1/models", nil)
 	if err != nil {
-		return nil, errors.New("주소를 확인하세요")
+		return nil, nil, errors.New("주소를 확인하세요")
 	}
 	req.Header.Set("Authorization", "Bearer "+key)
 	c := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	r, err := c.Do(req)
 	if err != nil {
-		return nil, errors.New("모델 목록 연결 실패 · 주소와 네트워크를 확인하세요")
+		return nil, nil, errors.New("모델 목록 연결 실패 · 주소와 네트워크를 확인하세요")
 	}
 	defer r.Body.Close()
 	if r.StatusCode != 200 {
-		return nil, fmt.Errorf("모델 조회 실패 (HTTP %d) · 주소와 가상 키를 확인하세요", r.StatusCode)
+		return nil, nil, fmt.Errorf("모델 조회 실패 (HTTP %d) · 주소와 가상 키를 확인하세요", r.StatusCode)
 	}
-	var reply struct{ Data []struct{ ID, Mode string } }
+	var reply struct {
+		Data []struct {
+			ID, Mode string
+			Inputs   []string `json:"input_modalities"`
+			Vision   *bool    `json:"supports_vision"`
+		}
+	}
 	if json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&reply) != nil {
-		return nil, errors.New("모델 목록 응답 형식이 올바르지 않습니다")
+		return nil, nil, errors.New("모델 목록 응답 형식이 올바르지 않습니다")
 	}
 	ids := []string{}
+	vision := map[string]bool{}
 	for _, m := range reply.Data {
 		if chatID(m.ID, m.Mode) {
 			ids = append(ids, m.ID)
+			if len(m.Inputs) > 0 {
+				vision[m.ID] = slices.Contains(m.Inputs, "image")
+			} else if m.Vision != nil {
+				vision[m.ID] = *m.Vision
+			}
 		}
 	}
 	slices.Sort(ids)
 	ids = slices.Compact(ids)
 	if len(ids) == 0 {
-		return nil, errors.New("사용 가능한 채팅 모델이 없습니다")
+		return nil, nil, errors.New("사용 가능한 채팅 모델이 없습니다")
 	}
-	return ids, nil
+	return ids, vision, nil
 }
 
 // Use separate credentials per server. Never reuse one server's key on a new origin.

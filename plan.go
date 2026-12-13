@@ -62,7 +62,7 @@ func (p *plan) client(l layout, a client, c config, version int) error {
 		if e != nil {
 			return e
 		}
-		data, e := catalog(old, c.Models)
+		data, e := catalog(old, c.Models, a.Vision)
 		if e != nil {
 			return e
 		}

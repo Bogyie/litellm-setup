@@ -24,6 +24,7 @@ type config struct {
 	Models []string `json:"models"`
 }
 type client struct {
+	Vision                     map[string]bool
 	ID, Label, Path            string
 	Installed                  bool
 	MakeDefault, UnsetDefault  bool

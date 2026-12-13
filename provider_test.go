@@ -76,3 +76,34 @@ func TestProviderConcurrentEdit(t *testing.T) {
 		t.Fatal("external edit lost")
 	}
 }
+
+func TestClientInputs(t *testing.T) {
+	c := example()
+	c.Models = []string{"auto", "sol", "gpt-oss"}
+	a := client{ID: "pi", Vision: map[string]bool{"auto": false, "sol": true, "gpt-oss": false}}
+	raw, err := providerFile(a, c, "test", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := decode(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	models := rows(nested(nested(data, "providers"), "bogyie")["models"])
+	if len(models) != 3 {
+		t.Fatal(models)
+	}
+	for i, id := range c.Models {
+		codex := entry(id, i+1, a.Vision)["input_modalities"]
+		pi := models[i].(object)["input"]
+		expected := []string{"text"}
+		if id == "sol" {
+			expected = append(expected, "image")
+		}
+		for _, v := range []any{codex, pi} {
+			if !bytes.Equal(pretty(v), pretty(expected)) {
+				t.Fatal(id, v)
+			}
+		}
+	}
+}

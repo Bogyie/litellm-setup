@@ -91,6 +91,7 @@ func selectApps(apps []client) ([]client, error) {
 }
 
 type connection struct {
+	Vision          map[string]bool
 	Base, Mode, Key string
 	Save            bool
 	IDs             []string
@@ -145,7 +146,7 @@ func connect(l layout) (connection, error) {
 		} else {
 			c.Key = saved
 		}
-		c.IDs, err = listModels(c.Base, c.Key)
+		c.IDs, c.Vision, err = listModels(c.Base, c.Key)
 		if err == nil {
 			fmt.Printf("연결 확인  ·  채팅 경로 %d개\n", len(c.IDs))
 			return c, nil
@@ -310,6 +311,7 @@ func (l layout) configure(apps []client, c connection) (plan, []string, error) {
 				return nil, nil, e
 			}
 		}
+		a.Vision = c.Vision
 		profile := config{c.Base, c.Mode, m, models}
 		if a.MakeDefault {
 			a.StartModel = m

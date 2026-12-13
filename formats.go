@@ -136,13 +136,13 @@ func patchTOML(src []byte, expected object, sections []section) ([]byte, error) 
 	return result, nil
 }
 
-func entry(id string, priority int) object {
+func entry(id string, priority int, vision map[string]bool) object {
 	levels := []object{}
 	for _, v := range []string{"auto", "low", "medium", "high"} {
 		levels = append(levels, object{"effort": v, "description": v})
 	}
 	modes := []string{"text"}
-	if category(id) == auto || category(id) == noCN {
+	if image, known := vision[id]; image || (!known && (category(id) == auto || category(id) == noCN)) {
 		modes = append(modes, "image")
 	}
 	return object{"slug": id, "display_name": "Bogyie · " + id, "description": category(id), "priority": priority, "visibility": "list", "supported_in_api": true,
@@ -153,14 +153,14 @@ func entry(id string, priority int) object {
 		"base_instructions": "You are Codex, a coding assistant. Follow project instructions, preserve unrelated edits, and verify changes before reporting results."}
 }
 
-func catalog(src []byte, ids []string) ([]byte, error) {
+func catalog(src []byte, ids []string, vision map[string]bool) ([]byte, error) {
 	data, e := decode(src)
 	if e != nil {
 		return nil, invalid
 	}
 	var models []any
 	for i, id := range ids {
-		models = append(models, entry(id, i+1))
+		models = append(models, entry(id, i+1, vision))
 	}
 	// Retain user-added models outside the managed display-name namespace.
 	if data["models"] != nil && rows(data["models"]) == nil {
@@ -238,6 +238,12 @@ func providerFile(a client, c config, helper string, version int) ([]byte, error
 			m := old[id]
 			if m == nil {
 				m = object{"id": id, "contextWindow": 86000, "maxTokens": 16384}
+			}
+			if image, known := a.Vision[id]; known {
+				m["input"] = []string{"text"}
+				if image {
+					m["input"] = []string{"text", "image"}
+				}
 			}
 			models = append(models, m)
 		}

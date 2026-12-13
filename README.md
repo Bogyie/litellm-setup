@@ -70,3 +70,7 @@ OpenCode와 OpenAI CLI용 실행 파일은 macOS·Linux의 `~/.local/bin`, Windo
 ## 개발
 
 `go.mod`에 지정된 Go 버전으로 `go test ./...`와 `go vet ./...`를 실행합니다. macOS 또는 Linux에서 `./build.sh`를 실행하면 6개 릴리스 바이너리와 체크섬이 `dist/`에 생성됩니다. 릴리스 전에 `VERSION`과 저장소의 `SHA256SUMS`를 해당 빌드에 맞춰 갱신합니다. 외부 라이브러리 고지는 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)에 있습니다.
+
+### 모델 입력 형식
+
+서버가 `/v1/models`에서 `input_modalities` 또는 `supports_vision`을 제공하면 설정을 적용할 때 Codex와 Pi 목록에 모델별 이미지 지원을 반영합니다. 앱에 표시하는 입력 형식은 텍스트와 이미지입니다. 서버가 지원하는 다른 파일 형식은 해당 입력을 전송할 수 있는 클라이언트에서 사용하세요.

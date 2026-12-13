@@ -22,14 +22,17 @@ func TestLookup(t *testing.T) {
 			http.Redirect(w, r, server.URL, 302)
 			return
 		}
-		w.Write([]byte(`{"data":[{"id":"auto"},{"id":"auto-image"},{"id":"auto-edit-uncensored-fallback"},{"id":"uncensored-chat"},{"id":"auto"},{"id":"embed","mode":"embedding"},{"id":"foo;echo bad"}]}`))
+		w.Write([]byte(`{"data":[{"id":"auto","input_modalities":["text","audio"]},{"id":"auto-image"},{"id":"auto-edit-uncensored-fallback"},{"id":"uncensored-chat","supports_vision":true},{"id":"auto"},{"id":"embed","mode":"embedding"},{"id":"foo;echo bad"}]}`))
 	}))
 	defer server.Close()
-	ids, e := listModels(server.URL+"/v1/", "example")
+	ids, vision, e := listModels(server.URL+"/v1/", "example")
 	if e != nil || !slices.Equal(ids, []string{"auto", "uncensored-chat"}) {
 		t.Fatal(ids, e)
 	}
-	if _, e = listModels(server.URL+"/moved", "example"); e == nil {
+	if len(vision) != 2 || vision["auto"] || !vision["uncensored-chat"] {
+		t.Fatal(vision)
+	}
+	if _, _, e = listModels(server.URL+"/moved", "example"); e == nil {
 		t.Fatal("followed redirect")
 	}
 	for _, v := range []string{"http://example.com", "https://foo:pw@example.com", "https://example.com?a=1", "file:///tmp/x"} {
