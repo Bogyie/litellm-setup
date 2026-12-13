@@ -32,15 +32,25 @@ Windows에서는 PowerShell에서 `.\litellm-setup-windows-amd64.exe`처럼 실�
 
 | 옵션 | 동작 |
 | --- | --- |
+| `--codex-default` | 기존 Codex 프로필과 시작 모델을 선택하거나 기본 연결 해제 |
 | `--status` | 로컬 설치·설정 상태만 조회 |
 | `--check` | 서버 주소와 키로 사용 가능한 모델 목록 조회. 추론 요청과 설정 저장 없음 |
 | `--dry-run` | 실제 파일을 변경하지 않고 설정 과정과 변경 예정 경로 확인 |
 | `--restore` | 이전 파일 백업 선택 및 복원. 백업 후 직접 수정한 파일이 있으면 중단 |
 | `--version` | 실행 파일 버전 확인 |
 
-## 지원 도구
+## Codex 프로필과 기본 실행
 
-- **Codex CLI**에서 `codex --no-daemon --profile bogyie`로 시작합니다. 새 프로필은 앱 도구를 기본으로 끕니다. **Codex Desktop**은 선택 시 전역 설정을 변경해 프로필 없는 CLI와 IDE에도 영향을 줍니다. 둘은 모델 카탈로그를 공유합니다.
+앱 목록에서 Codex를 선택하고 기존 프로필을 고르거나 새 이름을 입력하세요. 예를 들어 `work`를 만들면 Codex 설정 폴더에 `work.config.toml`과 `work.models.json`이 생깁니다. 기존 `bogyie` 프로필도 다시 선택할 수 있습니다. 영문, 숫자, 밑줄, 하이픈을 최대 64자까지 쓸 수 있습니다. 첫 글자에는 하이픈을 쓸 수 없습니다.
+
+- **기본 사용 예**를 선택하면 새 터미널에서 `codex`를 실행하고 `/model`로 LiteLLM 모델을 고를 수 있습니다. 기본 CLI, Desktop, IDE의 모델 목록과 요청 대상이 함께 바뀝니다. 기존 OpenAI 모델을 선택한 채 LiteLLM 모델만 추가하는 기능은 지원하지 않습니다.
+- **기본 사용 아니요**를 선택하면 `codex --no-daemon --profile work`로 해당 프로필을 실행합니다. 현재 기본으로 쓰는 프로필에서 해제하면 이전 기본 연결과 모델 설정을 복원합니다.
+- 기존 목록과 인증을 유지하고 기본 실행만 바꾸려면 `./setup-macos.sh --codex-default`를 실행하세요. Linux와 Windows도 같은 옵션을 사용합니다. 시작 모델은 프로필에 저장된 모델과 다르게 고를 수 있습니다. 해제할 때는 **기본 사용 해제**를 고릅니다. 이미 실행 중인 앱은 재시작하세요.
+
+[Codex의 프로필 동작](https://developers.openai.com/codex/config-advanced/#profiles)에 맞춰 기본 사용 시 연결, 모델, 카탈로그, 추론 및 압축 관련 값만 `config.toml`에 반영합니다. 새 프로필에서 앱 도구를 끄는 설정은 전역에 복사하지 않습니다. 키 저장소는 서버 주소별로 공유하며 같은 서버의 키를 교체하면 해당 서버를 쓰는 다른 프로필에도 적용됩니다.
+
+## 다른 도구
+
 - **Pi**에서는 `pi --model bogyie/auto` 또는 `/model`을 사용합니다. **OpenCode**는 1.x와 2.x 설정을 구분하며 `opencode-bogyie`로 키를 전달합니다. 선택한 기본 모델도 변경합니다.
 - **Claude Code**는 `claude-bogyie`로 실행합니다. **Claude Desktop**은 `~/.bogyie/claude-desktop.json`을 생성합니다. 앱에서 Developer → Configure Third-Party Inference → Import configuration으로 불러온 뒤 적용하고 재시작합니다. 가져오기 파일에 키 값은 없습니다. 지원하는 Claude 별칭이 필요합니다.
 - **OpenAI CLI**는 `openai-bogyie`로 실행합니다. `responses create`에서 모델을 생략하면 선택한 기본 모델을 전달합니다. ChatGPT 데스크톱 앱은 감지만 합니다.

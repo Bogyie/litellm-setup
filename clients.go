@@ -24,11 +24,13 @@ type config struct {
 	Models []string `json:"models"`
 }
 type client struct {
-	ID, Label, Path string
-	Installed       bool
-	Old             config
-	Raw             []byte
-	Err             error
+	ID, Label, Path            string
+	Installed                  bool
+	MakeDefault, UnsetDefault  bool
+	CurrentDefault, StartModel string
+	Old                        config
+	Raw                        []byte
+	Err                        error
 }
 type layout struct{ Home, Root, Catalog, Bin, Exe string }
 
@@ -80,6 +82,12 @@ func desktop(home, name string) bool {
 	return false
 }
 
+func (l layout) codexClient() client {
+	a := client{ID: "codex", Label: "Codex CLI", Path: l.profilePath()}
+	l.load(&a)
+	return a
+}
+
 func (l layout) discover() []client {
 	join := filepath.Join
 	codex := filepath.Dir(l.Catalog)
@@ -88,7 +96,7 @@ func (l layout) discover() []client {
 		oc += "c"
 	}
 	items := []client{
-		{ID: "codex", Label: "Codex CLI", Path: join(codex, "bogyie.config.toml")},
+		{ID: "codex", Label: "Codex CLI", Path: l.profilePath()},
 		{ID: "desktop", Label: "Codex Desktop", Path: join(codex, "config.toml"), Installed: desktop(l.Home, "Codex")},
 		{ID: "claude", Label: "Claude Code", Path: join(l.Root, "claude.json")},
 		{ID: "claude-desktop", Label: "Claude Desktop", Path: join(l.Root, "claude-desktop.json"), Installed: desktop(l.Home, "Claude")},
@@ -97,20 +105,23 @@ func (l layout) discover() []client {
 		{ID: "openai", Label: "OpenAI CLI", Path: join(l.Root, "openai.json")},
 	}
 	for i := range items {
-		a := &items[i]
-		if !strings.Contains(a.ID, "desktop") {
-			_, err := exec.LookPath(a.ID)
-			a.Installed = err == nil
-		}
-		a.Raw, a.Err = read(a.Path)
-		if a.Err == nil {
-			a.Old, a.Err = l.inspect(*a)
-		}
-		if a.Err != nil {
-			a.Err = fmt.Errorf("%s 설정을 읽을 수 없습니다 · %s", a.Label, a.Path)
-		}
+		l.load(&items[i])
 	}
 	return items
+}
+
+func (l layout) load(a *client) {
+	if !strings.Contains(a.ID, "desktop") {
+		_, err := exec.LookPath(a.ID)
+		a.Installed = err == nil
+	}
+	a.Raw, a.Err = read(a.Path)
+	if a.Err == nil {
+		a.Old, a.Err = l.inspect(*a)
+	}
+	if a.Err != nil {
+		a.Err = fmt.Errorf("%s 설정을 읽을 수 없습니다 · %s", a.Label, a.Path)
+	}
 }
 func read(path string) ([]byte, error) {
 	data, e := os.ReadFile(path)
@@ -144,6 +155,9 @@ func nested(m object, keys ...string) object {
 func str(v any) string { s, _ := v.(string); return s }
 func rows(x any) []any { a, _ := x.([]any); return a }
 func provider(app string) string {
+	if app == "default" {
+		return defaultProvider
+	}
 	if app == "desktop" {
 		return "bogyie_desktop"
 	}
@@ -166,7 +180,11 @@ func (l layout) inspect(a client) (c config, err error) {
 		if err = toml.Unmarshal(a.Raw, &data); err != nil {
 			return
 		}
-		p := nested(data, "model_providers", provider(a.ID))
+		name := provider(a.ID)
+		if a.ID == "desktop" && data["model_provider"] == defaultProvider {
+			name = defaultProvider
+		}
+		p := nested(data, "model_providers", name)
 		if p == nil {
 			return
 		}
@@ -274,8 +292,25 @@ func (a client) summary() string {
 	}
 	return s
 }
+func (l layout) profileList() []client {
+	current := l.currentDefault()
+	var profiles []client
+	for _, name := range l.managedProfiles() {
+		a := l.named(name).codexClient()
+		a.Label += " · " + name
+		if name == current {
+			a.Label += " (기본 연결)"
+		}
+		profiles = append(profiles, a)
+	}
+	return profiles
+}
+
 func show(l layout, apps []client) {
 	fmt.Println("Bogyie  /  로컬 클라이언트")
+	if profiles := l.profileList(); len(profiles) > 0 {
+		apps = append(profiles, slices.DeleteFunc(apps, func(a client) bool { return a.ID == "codex" })...)
+	}
 	for _, a := range apps {
 		fmt.Printf("  %-17s %s\n", a.Label, a.summary())
 		if len(a.Raw) > 0 || a.Err != nil {

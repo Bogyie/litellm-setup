@@ -18,6 +18,7 @@ var version = "dev"
 var cancel = errors.New("취소했습니다")
 
 const help = `litellm-setup              대화형 설정
+litellm-setup --codex-default  기존 Codex 프로필을 기본으로 적용하거나 해제
 litellm-setup --status     로컬 앱 및 설정 확인
 litellm-setup --check      주소와 키 확인 후 허용 모델 조회
 litellm-setup --dry-run    설정 변경 미리보기
@@ -46,7 +47,11 @@ func multi(title string, labels, values, defaults []string) ([]string, error) {
 func selectApps(apps []client) ([]client, error) {
 	var labels, ids, defaults []string
 	for _, a := range apps {
-		labels = append(labels, a.Label+" · "+a.summary())
+		label := a.Label + " · " + a.summary()
+		if a.ID == "codex" && len(a.Old.Models) > 0 {
+			label = "Codex CLI · 프로필 선택 또는 추가"
+		}
+		labels = append(labels, label)
 		ids = append(ids, a.ID)
 		if a.Err == nil && !strings.Contains(a.ID, "desktop") && (a.Installed || len(a.Old.Models) > 0) {
 			defaults = append(defaults, a.ID)
@@ -61,17 +66,8 @@ func selectApps(apps []client) ([]client, error) {
 		if !slices.Contains(selection, a.ID) {
 			continue
 		}
-		if a.Err != nil {
+		if a.Err != nil && a.ID != "codex" && a.ID != "desktop" {
 			return nil, a.Err
-		}
-		if a.ID == "desktop" {
-			yes, e := confirm("Codex Desktop은 기본 CLI와 IDE도 변경합니다. 계속할까요?", false)
-			if e != nil {
-				return nil, e
-			}
-			if !yes {
-				continue
-			}
 		}
 		out = append(out, a)
 	}
@@ -246,7 +242,7 @@ func (l layout) configure(apps []client, c connection) (plan, []string, error) {
 			return nil, nil, err
 		}
 	}
-	var shared, codex []string
+	var shared []string
 	if common {
 		shared, err = chooseModels("공통", c.IDs, apps[0].Old.Models)
 		if err != nil {
@@ -269,9 +265,6 @@ func (l layout) configure(apps []client, c connection) (plan, []string, error) {
 				defaults = valid
 			}
 			models, err = multi("Claude Desktop · 가져올 별칭", valid, valid, defaults)
-		} else if a.ID == "desktop" && len(codex) > 0 {
-			fmt.Println("Codex Desktop과 CLI가 모델 목록을 공유합니다")
-			models = codex
 		} else if !common {
 			old := intersection(a.Old.Models, c.IDs)
 			if len(old) > 0 {
@@ -293,9 +286,6 @@ func (l layout) configure(apps []client, c connection) (plan, []string, error) {
 		if len(models) == 0 {
 			continue
 		}
-		if a.ID == "codex" {
-			codex = models
-		}
 		m, e := defaultModel(a, models)
 		if e != nil {
 			return nil, nil, e
@@ -308,6 +298,16 @@ func (l layout) configure(apps []client, c connection) (plan, []string, error) {
 			}
 		}
 		profile := config{c.Base, c.Mode, m, models}
+		if a.MakeDefault {
+			a.StartModel = m
+			if a.CurrentDefault == l.profile() || category(m) == paid {
+				a.StartModel, e = l.startModel(profile, a.CurrentDefault == l.profile())
+				if e != nil {
+					return nil, nil, e
+				}
+			}
+			fmt.Println("  codex · 기본 시작 모델 " + a.StartModel)
+		}
 		if e = p.client(l, a, profile, ver); e != nil {
 			return nil, nil, e
 		}
@@ -324,9 +324,13 @@ func (l layout) configure(apps []client, c connection) (plan, []string, error) {
 		}
 		switch a.ID {
 		case "codex":
-			tips = append(tips, "codex --no-daemon --profile bogyie")
-		case "desktop":
-			tips = append(tips, "Codex Desktop 재시작")
+			tips = append(tips, "codex --no-daemon --profile "+l.profile())
+			if a.MakeDefault {
+				tips = append(tips, "기본 실행  codex  ·  Desktop과 IDE는 재시작하세요")
+			}
+			if a.UnsetDefault {
+				tips = append(tips, "이전 Codex 기본 설정을 복원했습니다")
+			}
 		case "claude-desktop":
 			tips = append(tips, "Claude Desktop → Developer → Configure Third-Party Inference → Import configuration → "+a.Path)
 		case "pi":
@@ -421,7 +425,7 @@ func start(args []string) error {
 	case "--status":
 		show(l, l.discover())
 		return nil
-	case "--dry-run", "--restore", "--check", "":
+	case "--dry-run", "--restore", "--check", "--codex-default", "":
 	default:
 		return errors.New(help)
 	}
@@ -429,6 +433,9 @@ func start(args []string) error {
 		return errors.New("대화형 터미널에서 실행하세요")
 	}
 	fmt.Println("LiteLLM Setup  " + version)
+	if action == "--codex-default" {
+		return l.switchDefault()
+	}
 	if action == "--restore" {
 		folder := filepath.Join(l.Root, "backups")
 		dirs, _ := os.ReadDir(folder)
@@ -463,8 +470,23 @@ func start(args []string) error {
 		return nil
 	}
 	apps := l.discover()
-	show(l, apps)
+	if profiles := l.profileList(); len(profiles) > 0 {
+		for _, a := range profiles {
+			fmt.Println("  " + a.Label + " · " + a.summary())
+		}
+		for i, a := range apps {
+			if a.ID == "codex" {
+				apps[i] = profiles[0]
+				apps[i].Label = "Codex CLI"
+				break
+			}
+		}
+	}
 	selected, e := selectApps(apps)
+	if e != nil {
+		return e
+	}
+	l, selected, e = l.selectProfile(selected)
 	if e != nil {
 		return e
 	}

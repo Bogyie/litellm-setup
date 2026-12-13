@@ -26,7 +26,7 @@ var invalid = errors.New("기존 설정을 안전하게 병합할 수 없습니�
 
 // Only change simple managed TOML keys. Verify the full parsed result so
 // multiline strings, dotted keys or unusual headers cannot change other data.
-func codexFile(src []byte, id, model, exe, mode, base string) ([]byte, error) {
+func codexFile(src []byte, id, model, exe, mode, base, catalogName string) ([]byte, error) {
 	if len(src) == 0 && id == "codex" {
 		src = []byte("[agents]\nmax_threads = 3\n\n[apps._default]\nenabled = false\n")
 	}
@@ -47,28 +47,39 @@ func codexFile(src []byte, id, model, exe, mode, base string) ([]byte, error) {
 	if auth == nil {
 		return nil, invalid
 	}
-	lines := strings.Split(strings.TrimSuffix(strings.ReplaceAll(string(src), "\r\n", "\n"), "\n"), "\n")
 	table := "model_providers." + name
-	type update struct {
-		key   string
-		value any
-	}
-	sections := []struct {
-		name    string
-		target  object
-		updates []update
-	}{
-		{"", expected, []update{
-			{"model", model}, {"model_provider", name}, {"model_catalog_json", "bogyie.models.json"},
-			{"service_tier", "default"}, {"model_reasoning_effort", "auto"},
-			{"model_auto_compact_token_limit", int64(70000)}, {"model_auto_compact_token_limit_scope", "total"},
-		}},
+	settings := codexSettings(model, name, catalogName)
+	settings = slices.DeleteFunc(settings, func(u update) bool { return strings.HasPrefix(u.key, "model_auto_compact") && expected[u.key] != nil })
+	return patchTOML(src, expected, []section{
+		{"", expected, settings},
 		{table, conn, []update{
 			{"name", "Bogyie"}, {"base_url", base + "/v1"}, {"wire_api", "responses"},
 			{"supports_websockets", false}, {"env_key", nil},
 		}},
 		{table + ".auth", auth, []update{{"command", exe}, {"args", []any{"key", mode, base}}}},
+	})
+}
+
+type update struct {
+	key   string
+	value any
+}
+type section struct {
+	name    string
+	target  object
+	updates []update
+}
+
+func codexSettings(model, name, catalogName string) []update {
+	return []update{
+		{"model", model}, {"model_provider", name}, {"model_catalog_json", catalogName},
+		{"service_tier", "default"}, {"model_reasoning_effort", "auto"},
+		{"model_auto_compact_token_limit", int64(70000)}, {"model_auto_compact_token_limit_scope", "total"},
 	}
+}
+
+func patchTOML(src []byte, expected object, sections []section) ([]byte, error) {
+	lines := strings.Split(strings.TrimSuffix(strings.ReplaceAll(string(src), "\r\n", "\n"), "\n"), "\n")
 	for _, section := range sections {
 		start := 0
 		if section.name != "" {
@@ -87,9 +98,6 @@ func codexFile(src []byte, id, model, exe, mode, base string) ([]byte, error) {
 		}
 		for _, change := range section.updates {
 			k, v := change.key, change.value
-			if strings.HasPrefix(k, "model_auto_compact") && expected[k] != nil {
-				continue
-			}
 			if reflect.DeepEqual(section.target[k], v) {
 				continue
 			}

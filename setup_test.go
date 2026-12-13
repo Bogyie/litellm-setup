@@ -91,7 +91,7 @@ func TestInstallAgainAndRestore(t *testing.T) {
 }
 func TestExisting(t *testing.T) {
 	src := []byte("# comment\nmodel = 'before'\n[agents]\nmax_threads=2\n[model_providers.bogyie]\nenv_key='LITELLM_KEY'\n")
-	b, e := codexFile(src, "codex", "sol", "/tmp/test cli", "system", "https://example.org")
+	b, e := codexFile(src, "codex", "sol", "/tmp/test cli", "system", "https://example.org", "bogyie.models.json")
 	if e != nil || !bytes.Contains(b, []byte("max_threads=2")) || bytes.Contains(b, []byte("env_key")) || !bytes.Contains(b, []byte("# comment")) {
 		t.Fatal(e)
 	}

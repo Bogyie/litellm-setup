@@ -69,7 +69,13 @@ func (p *plan) client(l layout, a client, c config, version int) error {
 		if e = p.add(l.Catalog, old, data, 0600); e != nil {
 			return e
 		}
-		out, err = codexFile(a.Raw, a.ID, c.Model, l.Exe, c.Store, c.Base)
+		out, err = codexFile(a.Raw, a.ID, c.Model, l.Exe, c.Store, c.Base, filepath.Base(l.Catalog))
+		if err == nil && a.ID == "codex" && (a.MakeDefault || a.UnsetDefault) {
+			if a.StartModel != "" {
+				c.Model = a.StartModel
+			}
+			err = p.codexDefault(l, a, c)
+		}
 	case "claude-desktop":
 		out = claudeDesktop(c, l.Exe)
 	case "pi", "opencode":
