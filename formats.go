@@ -185,7 +185,9 @@ func providerFile(a client, c config, helper string, version int) ([]byte, error
 	if len(src) == 0 {
 		src = []byte("{}")
 	}
-	doc, e := hujson.Parse(src)
+	// hujson.Format can rewrite whitespace in the parse buffer. Keep a.Raw
+	// byte-identical to the on-disk file for backups and conflict checks.
+	doc, e := hujson.Parse(bytes.Clone(src))
 	if e != nil {
 		return nil, invalid
 	}
