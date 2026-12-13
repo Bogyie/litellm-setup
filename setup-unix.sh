@@ -26,7 +26,7 @@ if [ ! -f "$target" ] || ! verify "$target"; then
   temp=$(mktemp "$cache/.download.XXXXXXXX")
   trap 'rm -f "$temp"' EXIT
   curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 \
-    "https://github.com/Bogyie/litellm-setup/releases/download/$tag/$name" -o "$temp"
+    "https://github.com/Bogyie/litellm-setup/releases/download/$tag/$name?download=1" -o "$temp"
   verify "$temp" || { echo "SHA-256 mismatch" >&2; exit 1; }
   chmod 700 "$temp"
   mv -f "$temp" "$target"
