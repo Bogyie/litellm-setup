@@ -18,6 +18,7 @@ var version = "dev"
 var cancel = errors.New("취소했습니다")
 
 const help = `litellm-setup              대화형 설정
+litellm-setup --claude-default  저장한 모델을 claude 기본 실행에 적용
 litellm-setup --codex-default  기존 Codex 프로필을 기본으로 적용하거나 해제
 litellm-setup --status     로컬 앱 및 설정 확인
 litellm-setup --check      주소와 키 확인 후 허용 모델 조회
@@ -51,9 +52,12 @@ func selectApps(apps []client) ([]client, error) {
 		if a.ID == "codex" && len(a.Old.Models) > 0 {
 			label = "Codex CLI · 프로필 선택 또는 추가"
 		}
+		if a.ID == "claude" {
+			label += " · 기본 연결 변경"
+		}
 		labels = append(labels, label)
 		ids = append(ids, a.ID)
-		if a.Err == nil && !strings.Contains(a.ID, "desktop") && (a.Installed || len(a.Old.Models) > 0) {
+		if a.Err == nil && a.ID != "claude" && !strings.Contains(a.ID, "desktop") && (a.Installed || len(a.Old.Models) > 0) {
 			defaults = append(defaults, a.ID)
 		}
 	}
@@ -65,6 +69,15 @@ func selectApps(apps []client) ([]client, error) {
 	for _, a := range apps {
 		if !slices.Contains(selection, a.ID) {
 			continue
+		}
+		if a.ID == "claude" {
+			ok, err := confirm("claude 기본 연결과 /model을 LiteLLM으로 바꾸고 이전 실행 파일을 제거할까요?", false)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				continue
+			}
 		}
 		if a.Err != nil && a.ID != "codex" && a.ID != "desktop" {
 			return nil, a.Err
@@ -331,6 +344,8 @@ func (l layout) configure(apps []client, c connection) (plan, []string, error) {
 			if a.UnsetDefault {
 				tips = append(tips, "이전 Codex 기본 설정을 복원했습니다")
 			}
+		case "claude":
+			tips = append(tips, "claude 실행 후 /model")
 		case "claude-desktop":
 			tips = append(tips, "Claude Desktop → Developer → Configure Third-Party Inference → Import configuration → "+a.Path)
 		case "pi":
@@ -425,7 +440,7 @@ func start(args []string) error {
 	case "--status":
 		show(l, l.discover())
 		return nil
-	case "--dry-run", "--restore", "--check", "--codex-default", "":
+	case "--dry-run", "--restore", "--check", "--codex-default", "--claude-default", "":
 	default:
 		return errors.New(help)
 	}
@@ -433,6 +448,9 @@ func start(args []string) error {
 		return errors.New("대화형 터미널에서 실행하세요")
 	}
 	fmt.Println("LiteLLM Setup  " + version)
+	if action == "--claude-default" {
+		return l.migrateClaude()
+	}
 	if action == "--codex-default" {
 		return l.switchDefault()
 	}

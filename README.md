@@ -32,6 +32,7 @@ Windows에서는 PowerShell에서 `.\litellm-setup-windows-amd64.exe`처럼 실�
 
 | 옵션 | 동작 |
 | --- | --- |
+| `--claude-default` | 이전 설정기의 모델과 인증을 Claude Code 기본 실행에 적용 |
 | `--codex-default` | 기존 Codex 프로필과 시작 모델을 선택하거나 기본 연결 해제 |
 | `--status` | 로컬 설치·설정 상태만 조회 |
 | `--check` | 서버 주소와 키로 사용 가능한 모델 목록 조회. 추론 요청과 설정 저장 없음 |
@@ -52,10 +53,12 @@ Windows에서는 PowerShell에서 `.\litellm-setup-windows-amd64.exe`처럼 실�
 ## 다른 도구
 
 - **Pi**에서는 `pi --model bogyie/auto` 또는 `/model`을 사용합니다. **OpenCode**는 1.x와 2.x 설정을 구분하며 `opencode-bogyie`로 키를 전달합니다. 선택한 기본 모델도 변경합니다.
-- **Claude Code**는 `claude-bogyie`로 실행합니다. **Claude Desktop**은 `~/.bogyie/claude-desktop.json`을 생성합니다. 앱에서 Developer → Configure Third-Party Inference → Import configuration으로 불러온 뒤 적용하고 재시작합니다. 가져오기 파일에 키 값은 없습니다. 지원하는 Claude 별칭이 필요합니다.
+- **Claude Code**는 앱 목록에서 직접 체크합니다. 기본 연결이 LiteLLM으로 바뀌고 `claude`를 실행해 `/model`에서 등록한 모델을 고를 수 있습니다. 이전 버전 사용자는 `--claude-default`로 기존 목록을 이전할 수 있습니다. 설정기가 만든 예전 실행 파일은 백업 후 제거합니다.
+- [모델 목록](https://code.claude.com/docs/en/settings-reference#modelpicker)은 Claude Code 2.1.242 이상에서 지원합니다. 사용자 `settings.json`에 `modelPicker`, 기본 모델, 게이트웨이 주소와 `apiKeyHelper`를 설정합니다. 키 자체는 저장하지 않습니다. [Anthropic의 공식 지원 범위](https://code.claude.com/docs/en/llm-gateway)는 Claude 모델이며 다른 모델로 연결되는 별칭은 경고가 나거나 일부 기능이 제한될 수 있습니다.
+- **Claude Desktop**은 `~/.bogyie/claude-desktop.json`을 생성합니다. 앱에서 Developer → Configure Third-Party Inference → Import configuration으로 불러온 뒤 적용하고 재시작합니다. 가져오기 파일에 키 값은 없습니다. 지원하는 Claude 별칭이 필요합니다.
 - **OpenAI CLI**는 `openai-bogyie`로 실행합니다. `responses create`에서 모델을 생략하면 선택한 기본 모델을 전달합니다. ChatGPT 데스크톱 앱은 감지만 합니다.
 
-실행 파일은 macOS·Linux의 `~/.local/bin`, Windows의 `%USERPROFILE%\.bogyie\bin`에 만듭니다. Windows에서는 이름 뒤에 `.cmd`를 붙입니다. PATH에 없으면 적용 화면에 나온 전체 경로를 사용하세요. 각 실행 파일에서 `--bogyie-models`로 선택 목록을 확인할 수 있습니다.
+OpenCode와 OpenAI CLI용 실행 파일은 macOS·Linux의 `~/.local/bin`, Windows의 `%USERPROFILE%\.bogyie\bin`에 만듭니다. Windows에서는 이름 뒤에 `.cmd`를 붙입니다. PATH에 없으면 적용 화면에 나온 전체 경로를 사용하세요. 각 실행 파일에서 `--bogyie-models`로 선택 목록을 확인할 수 있습니다.
 
 ## 키와 백업
 

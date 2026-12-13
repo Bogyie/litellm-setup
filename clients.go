@@ -98,7 +98,7 @@ func (l layout) discover() []client {
 	items := []client{
 		{ID: "codex", Label: "Codex CLI", Path: l.profilePath()},
 		{ID: "desktop", Label: "Codex Desktop", Path: join(codex, "config.toml"), Installed: desktop(l.Home, "Codex")},
-		{ID: "claude", Label: "Claude Code", Path: join(l.Root, "claude.json")},
+		{ID: "claude", Label: "Claude Code", Path: l.claudePath()},
 		{ID: "claude-desktop", Label: "Claude Desktop", Path: join(l.Root, "claude-desktop.json"), Installed: desktop(l.Home, "Claude")},
 		{ID: "pi", Label: "Pi", Path: join(envDir("PI_CODING_AGENT_DIR", join(l.Home, ".pi/agent")), "models.json")},
 		{ID: "opencode", Label: "OpenCode", Path: oc},
@@ -164,13 +164,8 @@ func provider(app string) string {
 	return "bogyie"
 }
 func (l layout) inspect(a client) (c config, err error) {
-	if a.ID == "claude" && len(a.Raw) == 0 {
-		data, _ := read(filepath.Join(l.Bin, "claude-bogyie"))
-		if legacyLauncher(data) {
-			c.Model = "claude"
-			c.Models = claudeModels
-			c.Store = "기존 실행 파일"
-		}
+	if a.ID == "claude" {
+		return l.claudeConfig(a.Raw)
 	}
 	var data object
 	var list []any

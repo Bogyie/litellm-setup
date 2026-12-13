@@ -76,6 +76,8 @@ func (p *plan) client(l layout, a client, c config, version int) error {
 			}
 			err = p.codexDefault(l, a, c)
 		}
+	case "claude":
+		out, err = l.claudeSettings(a.Raw, c)
 	case "claude-desktop":
 		out = claudeDesktop(c, l.Exe)
 	case "pi", "opencode":
@@ -90,14 +92,16 @@ func (p *plan) client(l layout, a client, c config, version int) error {
 	if err = p.add(a.Path, a.Raw, out, 0600); err != nil {
 		return err
 	}
-	if a.ID == "claude" || a.ID == "openai" || a.ID == "opencode" {
+	if a.ID == "claude" {
+		return p.removeClaudeLauncher(l)
+	}
+	if a.ID == "openai" || a.ID == "opencode" {
 		path, data := l.launcher(a.ID)
 		old, e := read(path)
 		if e != nil {
 			return e
 		}
-		if old != nil && !bytes.Contains(old, []byte(l.Exe)) && !bytes.Contains(old, []byte(filepath.Join(l.Root, "runtime.py"))) &&
-			!(a.ID == "claude" && legacyLauncher(old)) {
+		if old != nil && !bytes.Contains(old, []byte(l.Exe)) && !bytes.Contains(old, []byte(filepath.Join(l.Root, "runtime.py"))) {
 			return fmt.Errorf("기존 실행 파일과 충돌합니다 · %s", path)
 		}
 		if e = p.add(path, old, data, 0700); e != nil {

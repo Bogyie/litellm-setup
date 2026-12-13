@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -41,7 +40,7 @@ func TestLookup(t *testing.T) {
 }
 func testLayout(t *testing.T) layout {
 	t.Helper()
-	for _, k := range []string{"CODEX_HOME", "PI_CODING_AGENT_DIR", "XDG_CONFIG_HOME"} {
+	for _, k := range []string{"CODEX_HOME", "CLAUDE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "XDG_CONFIG_HOME"} {
 		t.Setenv(k, "")
 	}
 	return locations(filepath.Join(t.TempDir(), "Setup Test"))
@@ -142,10 +141,6 @@ func TestKeys(t *testing.T) {
 	env, args, e := runtimeOptions("openai", c, "test-only", []string{"responses", "create"})
 	if e != nil || env["OPENAI_BASE_URL"] != c.Base+"/v1" || !slices.Equal(args, []string{"responses", "create", "--model", "auto"}) {
 		t.Fatal("OpenAI")
-	}
-	_, args, e = runtimeOptions("claude", c, "test-only", []string{"--effort", "auto"})
-	if e != nil || strings.Contains(strings.Join(args, " "), "test-only") {
-		t.Fatal("key in argv")
 	}
 }
 
