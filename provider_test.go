@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"path/filepath"
 	"testing"
 )
@@ -94,7 +95,7 @@ func TestClientInputs(t *testing.T) {
 		t.Fatal(models)
 	}
 	for i, id := range c.Models {
-		codex := entry(id, i+1, a.Vision)["input_modalities"]
+		codex := entry(id, i+1, a.Vision, a.window())["input_modalities"]
 		pi := models[i].(object)["input"]
 		expected := []string{"text"}
 		if id == "sol" {
@@ -103,6 +104,53 @@ func TestClientInputs(t *testing.T) {
 		for _, v := range []any{codex, pi} {
 			if !bytes.Equal(pretty(v), pretty(expected)) {
 				t.Fatal(id, v)
+			}
+		}
+	}
+}
+
+func TestModelRegistrationWindow(t *testing.T) {
+	for _, window := range []int{0, 256000} {
+		want := "256000"
+		if window == 0 {
+			want = "1000000"
+		}
+		a := client{ContextWindow: window}
+		raw, err := catalog(nil, []string{"auto"}, nil, a.window())
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, _ := decode(raw)
+		row := rows(d["models"])[0].(object)
+		if fmt.Sprint(row["context_window"]) != want || fmt.Sprint(row["max_context_window"]) != want {
+			t.Fatal(row)
+		}
+		a.ID = "pi"
+		a.Raw = []byte(`{"providers":{"bogyie":{"models":[{"id":"auto","contextWindow":86000,"maxTokens":4096}]}}}`)
+		raw, err = providerFile(a, example(), "test", 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, _ = decode(raw)
+		for i, m := range rows(nested(d, "providers", "bogyie")["models"]) {
+			model := m.(object)
+			if fmt.Sprint(model["contextWindow"]) != want || (i == 0 && fmt.Sprint(model["maxTokens"]) != "4096") {
+				t.Fatal(model)
+			}
+		}
+		a.ID = "opencode"
+		for version, field := range map[int]string{1: "provider", 2: "providers"} {
+			a.Raw = pretty(object{field: object{"bogyie": object{"models": object{"auto": object{"limit": object{"output": 4096}}}}}})
+			raw, err = providerFile(a, example(), "test", version)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, _ = decode(raw)
+			for _, id := range example().Models {
+				limit := nested(d, field, "bogyie", "models", id, "limit")
+				if fmt.Sprint(limit["context"]) != want || (id == "auto" && fmt.Sprint(limit["output"]) != "4096") {
+					t.Fatal(id, limit)
+				}
 			}
 		}
 	}

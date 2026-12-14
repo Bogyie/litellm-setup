@@ -23,7 +23,11 @@ type config struct {
 	Model  string   `json:"model"`
 	Models []string `json:"models"`
 }
+
+const defaultContextWindow = 1_000_000
+
 type client struct {
+	ContextWindow              int
 	Vision                     map[string]bool
 	ID, Label, Path            string
 	Installed                  bool

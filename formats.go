@@ -136,7 +136,14 @@ func patchTOML(src []byte, expected object, sections []section) ([]byte, error) 
 	return result, nil
 }
 
-func entry(id string, priority int, vision map[string]bool) object {
+func (a client) window() int {
+	if a.ContextWindow > 0 {
+		return a.ContextWindow
+	}
+	return defaultContextWindow
+}
+
+func entry(id string, priority int, vision map[string]bool, window int) object {
 	levels := []object{}
 	for _, v := range []string{"auto", "low", "medium", "high"} {
 		levels = append(levels, object{"effort": v, "description": v})
@@ -147,20 +154,20 @@ func entry(id string, priority int, vision map[string]bool) object {
 	}
 	return object{"slug": id, "display_name": "Bogyie · " + id, "description": category(id), "priority": priority, "visibility": "list", "supported_in_api": true,
 		"default_reasoning_level": "auto", "supported_reasoning_levels": levels, "shell_type": "unified_exec",
-		"truncation_policy": object{"mode": "tokens", "limit": 10000}, "context_window": 96000, "max_context_window": 96000,
+		"truncation_policy": object{"mode": "tokens", "limit": 10000}, "context_window": window, "max_context_window": window,
 		"input_modalities": modes, "supports_search_tool": false, "experimental_supported_tools": []string{},
 		"default_reasoning_summary": "none", "support_verbosity": false,
 		"base_instructions": "You are Codex, a coding assistant. Follow project instructions, preserve unrelated edits, and verify changes before reporting results."}
 }
 
-func catalog(src []byte, ids []string, vision map[string]bool) ([]byte, error) {
+func catalog(src []byte, ids []string, vision map[string]bool, window int) ([]byte, error) {
 	data, e := decode(src)
 	if e != nil {
 		return nil, invalid
 	}
 	var models []any
 	for i, id := range ids {
-		models = append(models, entry(id, i+1, vision))
+		models = append(models, entry(id, i+1, vision, window))
 	}
 	// Retain user-added models outside the managed display-name namespace.
 	if data["models"] != nil && rows(data["models"]) == nil {
@@ -237,8 +244,9 @@ func providerFile(a client, c config, helper string, version int) ([]byte, error
 		for _, id := range c.Models {
 			m := old[id]
 			if m == nil {
-				m = object{"id": id, "contextWindow": 86000, "maxTokens": 16384}
+				m = object{"id": id, "maxTokens": 16384}
 			}
+			m["contextWindow"] = a.window()
 			if image, known := a.Vision[id]; known {
 				m["input"] = []string{"text"}
 				if image {
@@ -270,10 +278,22 @@ func providerFile(a client, c config, helper string, version int) ([]byte, error
 		}
 		items := object{}
 		for _, m := range c.Models {
-			items[m] = nested(b, "models")[m]
-			if items[m] == nil {
-				items[m] = object{"name": "Bogyie · " + m}
+			model := nested(b, "models", m)
+			if model == nil {
+				if nested(b, "models")[m] != nil {
+					return nil, invalid
+				}
+				model = object{"name": "Bogyie · " + m}
 			}
+			limit := ensure(model, "limit")
+			if limit == nil {
+				return nil, invalid
+			}
+			limit["context"] = a.window()
+			if version == 1 && limit["output"] == nil {
+				limit["output"] = 16384
+			}
+			items[m] = model
 		}
 		b["models"] = items
 		if e = patch("/model", "bogyie/"+c.Model); e != nil {

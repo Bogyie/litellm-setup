@@ -256,6 +256,22 @@ func (l layout) configure(apps []client, c connection) (plan, []string, error) {
 			return nil, nil, err
 		}
 	}
+	window := defaultContextWindow
+	for _, a := range apps {
+		if a.ID != "pi" && a.ID != "opencode" && a.ID != "codex" && a.ID != "desktop" {
+			continue
+		}
+		err = huh.NewSelect[int]().Title("선택한 모델의 컨텍스트 창").
+			Description("Pi, Codex, OpenCode에 등록할 입력·출력 합계입니다. 실제 요청에는 서버의 모델별 한도가 적용됩니다.").
+			Options(huh.NewOption("1M · 1,000,000 토큰 (기본)", defaultContextWindow),
+				huh.NewOption("512K · 512,000 토큰", 512000), huh.NewOption("256K · 256,000 토큰", 256000),
+				huh.NewOption("128K · 128,000 토큰", 128000), huh.NewOption("64K · 64,000 토큰", 64000)).
+			Value(&window).Run()
+		if err != nil {
+			return nil, nil, err
+		}
+		break
+	}
 	var shared []string
 	if common {
 		shared, err = chooseModels("공통", c.IDs, apps[0].Old.Models)
@@ -311,6 +327,7 @@ func (l layout) configure(apps []client, c connection) (plan, []string, error) {
 				return nil, nil, e
 			}
 		}
+		a.ContextWindow = window
 		a.Vision = c.Vision
 		profile := config{c.Base, c.Mode, m, models}
 		if a.MakeDefault {
